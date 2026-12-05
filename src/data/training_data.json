@@ -1,0 +1,104 @@
+
+[
+  {
+    "instruction": "Greet the user",
+    "input": "Hello",
+    "output": "Hello! Welcome to Support Assistant. How can I help you today?"
+  },
+  {
+    "instruction": "Explain artificial intelligence",
+    "input": "What is AI?",
+    "output": "Artificial Intelligence is a technology that enables computers to perform tasks that normally require human intelligence, such as learning, problem-solving and understanding language."
+  },
+  {
+    "instruction": "Explain order tracking",
+    "input": "How can I track my order?",
+    "output": "You can track your order by visiting the Orders section in your account and checking the latest order status."
+  },
+  {
+    "instruction": "Explain refund process",
+    "input": "How can I get a refund?",
+    "output": "To request a refund, visit the Returns section of your account and follow the refund instructions."
+  },
+  {
+    "instruction": "Explain password recovery",
+    "input": "I forgot my password",
+    "output": "You can reset your password using the Forgot Password option on the login page."
+  },
+  {
+    "instruction": "Explain Python",
+    "input": "What is Python?",
+    "output": "Python is a popular programming language known for its simple syntax. It is used in web development, automation, data science and artificial intelligence."
+  },
+  {
+    "instruction": "Explain backend development",
+    "input": "What is backend development?",
+    "output": "Backend development involves building the server-side logic, APIs, database operations and application functionality."
+  },
+  {
+    "instruction": "Explain frontend development",
+    "input": "What is frontend development?",
+    "output": "Frontend development focuses on the user interface of an application using technologies such as HTML, CSS, JavaScript and React."
+  },
+  {
+    "instruction": "Explain machine learning",
+    "input": "What is machine learning?",
+    "output": "Machine learning is a branch of AI that allows computers to learn patterns from data and make predictions or decisions."
+  },
+  {
+    "instruction": "Respond to thanks",
+    "input": "Thank you",
+    "output": "You're welcome! Let me know if you need help with anything else."
+  }
+  ,
+  {
+    "instruction": "Explain account registration",
+    "input": "How do I create an account?",
+    "output": "Open the registration page, enter your details and follow the instructions to create your account."
+  },
+  {
+    "instruction": "Explain login process",
+    "input": "How can I log in?",
+    "output": "Enter your registered email address and password on the login page."
+  },
+  {
+    "instruction": "Handle incorrect password",
+    "input": "My password is not working",
+    "output": "Please check that your password is entered correctly. If the issue continues, use the Forgot Password option."
+  },
+  {
+    "instruction": "Explain account update",
+    "input": "How can I update my profile?",
+    "output": "Go to your account settings, open the profile section and update the information you want to change."
+  },
+  {
+    "instruction": "Explain customer support",
+    "input": "How can I contact support?",
+    "output": "You can contact the customer support team through the Help or Contact Us section."
+  },
+  {
+    "instruction": "Handle delayed order",
+    "input": "My order is delayed",
+    "output": "Please check your latest order status in the Orders section. If the delay continues, contact customer support."
+  },
+  {
+    "instruction": "Explain cancellation",
+    "input": "Can I cancel my order?",
+    "output": "You can check the cancellation option in your Orders section. Availability depends on the current order status."
+  },
+  {
+    "instruction": "Explain payment failure",
+    "input": "My payment failed",
+    "output": "Please check your payment details and transaction status. If money was deducted, contact customer support with your transaction reference."
+  },
+  {
+    "instruction": "Explain delivery address update",
+    "input": "Can I change my delivery address?",
+    "output": "Check whether the address editing option is available in your order details. Address changes may depend on the order status."
+  },
+  {
+    "instruction": "Respond to goodbye",
+    "input": "Goodbye",
+    "output": "Goodbye! Thank you for contacting Support Assistant. Have a great day!"
+  }
+]

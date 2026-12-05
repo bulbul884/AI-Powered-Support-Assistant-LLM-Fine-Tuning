@@ -1,79 +1,96 @@
+
 import express from "express";
 import cors from "cors";
-import { AzureOpenAI } from "openai";
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
-// Health check
-app.get("/health", (req, res) => res.json({ status: "ok" }));
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", mode: "ollama" });
+});
 
-// Chat endpoint with streaming SSE
 app.post("/api/chat", async (req, res) => {
-  const { messages, apiKey, endpoint, deployment, systemPrompt } = req.body;
+  const { messages, systemPrompt } = req.body;
 
-  if (!apiKey || !endpoint || !deployment) {
-    return res.status(400).json({ error: "Missing apiKey, endpoint, or deployment" });
+  if (!Array.isArray(messages)) {
+    return res.status(400).json({
+      error: "Messages must be an array."
+    });
   }
 
   try {
-    const client = new AzureOpenAI({
-      apiVersion: "2024-12-01-preview",
-      endpoint: endpoint,
-      apiKey: apiKey,
-    });
-
-    const allMessages = [
+    const ollamaResponse = await fetch(
+      "http://127.0.0.1:11434/api/chat",
       {
-        role: "system",
-        content: systemPrompt || "You are a friendly and helpful customer support assistant. Be concise, professional, and empathetic.",
-      },
-      ...messages,
-    ];
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "qwen-support",
+          stream: false,
+          messages: [
+            ...(systemPrompt
+              ? [{ role: "system", content: systemPrompt }]
+              : []),
+            ...messages
+          ]
+        })
+      }
+    );
 
-    // Set SSE headers
+    if (!ollamaResponse.ok) {
+      const errorText = await ollamaResponse.text();
+      throw new Error(errorText);
+    }
+
+    const data = await ollamaResponse.json();
+    const reply = data.message?.content || "No response from AI.";
+
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
-    res.setHeader("X-Accel-Buffering", "no");
+
     res.flushHeaders();
 
-    const stream = await client.chat.completions.create({
-      stream: true,
-      messages: allMessages,
-      max_tokens: 4096,
-      temperature: 0.7,
-      top_p: 1.0,
-      model: deployment,
-    });
+    const words = reply.split(" ");
 
-    for await (const chunk of stream) {
-      if (chunk.choices && chunk.choices[0]) {
-        const delta = chunk.choices[0].delta;
-        if (delta && delta.content) {
-          res.write(`data: ${JSON.stringify({ content: delta.content })}\n\n`);
-        }
-        if (chunk.choices[0].finish_reason === "stop") {
-          res.write(`data: [DONE]\n\n`);
-        }
-      }
+    for (const word of words) {
+      if (res.destroyed) return;
+
+      res.write(
+        `data: ${JSON.stringify({ content: word + " " })}\n\n`
+      );
     }
 
-    res.end();
-  } catch (err) {
-    console.error("Azure OpenAI error:", err);
-    const errorMsg = err?.message || "Unknown error occurred";
-    if (!res.headersSent) {
-      res.status(500).json({ error: errorMsg });
-    } else {
-      res.write(`data: ${JSON.stringify({ error: errorMsg })}\n\n`);
+    if (!res.destroyed) {
+      res.write("data: [DONE]\n\n");
       res.end();
     }
+
+  } catch (error) {
+    console.error("Ollama Error:", error);
+
+    if (!res.headersSent) {
+      return res.status(500).json({
+        error: "Ollama se connection nahi ho pa raha. Check karo Ollama running hai ya nahi."
+      });
+    }
+
+    res.write(
+      `data: ${JSON.stringify({
+        content: "\n\nAI connection error. Please try again."
+      })}\n\n`
+    );
+    res.write("data: [DONE]\n\n");
+    res.end();
   }
 });
 
 const PORT = process.env.PORT || 3001;
+
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Ollama AI server running on http://localhost:${PORT}`);
 });

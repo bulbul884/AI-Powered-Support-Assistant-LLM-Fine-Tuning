@@ -1,24 +1,36 @@
+
 import { useState, useRef, useEffect } from 'react';
 
-export default function ChatInput({ onSend, disabled, isStreaming, placeholder }) {
+export default function ChatInput({
+    onSend,
+    disabled,
+    isStreaming,
+    placeholder
+}) {
     const [text, setText] = useState('');
     const textareaRef = useRef(null);
 
     // Auto-resize textarea
     useEffect(() => {
         const ta = textareaRef.current;
+
         if (!ta) return;
+
         ta.style.height = 'auto';
         ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
     }, [text]);
 
+    // Send message
     const handleSend = () => {
         const msg = text.trim();
+
         if (!msg || disabled) return;
+
         setText('');
         onSend(msg);
     };
 
+    // Enter to send, Shift + Enter for new line
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -29,6 +41,7 @@ export default function ChatInput({ onSend, disabled, isStreaming, placeholder }
     return (
         <div className="input-area">
             <div className="input-container">
+
                 <div className="input-box">
                     <textarea
                         ref={textareaRef}
@@ -36,9 +49,10 @@ export default function ChatInput({ onSend, disabled, isStreaming, placeholder }
                         value={text}
                         onChange={e => setText(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder={placeholder || 'Type your message…'}
+                        placeholder={placeholder || 'Type your message...'}
                         disabled={disabled && !isStreaming}
                     />
+
                     <button
                         className="send-btn"
                         onClick={handleSend}
@@ -47,19 +61,32 @@ export default function ChatInput({ onSend, disabled, isStreaming, placeholder }
                     >
                         {isStreaming ? (
                             <svg viewBox="0 0 24 24" fill="currentColor">
-                                <rect x="6" y="6" width="12" height="12" rx="2" />
+                                <rect
+                                    x="6"
+                                    y="6"
+                                    width="12"
+                                    height="12"
+                                    rx="2"
+                                />
                             </svg>
                         ) : (
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.5"
+                            >
                                 <line x1="22" y1="2" x2="11" y2="13" />
                                 <polygon points="22 2 15 22 11 13 2 9 22 2" />
                             </svg>
                         )}
                     </button>
                 </div>
+
                 <p className="input-footer">
-                    Press Enter to send · Shift+Enter for new line · Powered by Azure GPT-4o
+                    Press Enter to send · Shift+Enter for new line · Local Demo Mode
                 </p>
+
             </div>
         </div>
     );

@@ -1,188 +1,239 @@
+
 import { useState, useEffect, useCallback } from 'react';
-import ConfigModal from './components/ConfigModal';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import ChatMessages from './components/ChatMessages';
 import ChatInput from './components/ChatInput';
 import './index.css';
 
-const STORAGE_KEY = 'support_bot_config';
 const SESSIONS_KEY = 'support_bot_sessions';
-const API_VERSION = '2024-12-01-preview';
+const BACKEND_URL = 'http://localhost:3001';
 
 function App() {
-  const [config, setConfig] = useState(null);
-  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [config] = useState({
+    botName: 'Support Assistant',
+  });
+
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [isStreaming, setIsStreaming] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try { setConfig(JSON.parse(saved)); } catch { }
-    } else {
-      setShowConfigModal(true);
-    }
+    localStorage.removeItem('support_bot_config');
+
     const savedSessions = localStorage.getItem(SESSIONS_KEY);
+
     if (savedSessions) {
       try {
-        const s = JSON.parse(savedSessions);
-        setSessions(s);
-        if (s.length > 0) setActiveSessionId(s[0].id);
-      } catch { }
+        const saved = JSON.parse(savedSessions);
+
+        if (Array.isArray(saved) && saved.length > 0) {
+          setSessions(saved);
+          setActiveSessionId(saved[0].id);
+          return;
+        }
+      } catch {
+        localStorage.removeItem(SESSIONS_KEY);
+      }
     }
+
+    const id = Date.now().toString();
+
+    const firstSession = {
+      id,
+      title: 'New conversation',
+      messages: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    setSessions([firstSession]);
+    setActiveSessionId(id);
+
+    localStorage.setItem(
+      SESSIONS_KEY,
+      JSON.stringify([firstSession])
+    );
   }, []);
 
-  const saveConfig = (cfg) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-    setConfig(cfg);
-    setShowConfigModal(false);
-    if (sessions.length === 0) createNewSession(cfg);
-  };
-
-  const createNewSession = useCallback((cfg = config) => {
-    if (!cfg) { setShowConfigModal(true); return; }
+  const createNewSession = useCallback(() => {
     const id = Date.now().toString();
-    const newSession = { id, title: 'New conversation', messages: [], createdAt: new Date().toISOString() };
+
+    const newSession = {
+      id,
+      title: 'New conversation',
+      messages: [],
+      createdAt: new Date().toISOString(),
+    };
+
     setSessions(prev => {
       const updated = [newSession, ...prev];
       localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
       return updated;
     });
-    setActiveSessionId(id);
-  }, [config, sessions]);
 
-  const activeSession = sessions.find(s => s.id === activeSessionId);
+    setActiveSessionId(id);
+  }, []);
+
+  const activeSession = sessions.find(
+    session => session.id === activeSessionId
+  );
 
   const updateSession = useCallback((id, messages) => {
     setSessions(prev => {
-      const updated = prev.map(s => {
-        if (s.id !== id) return s;
-        let title = s.title;
+      const updated = prev.map(session => {
+        if (session.id !== id) return session;
+
+        let title = session.title;
+
         if (title === 'New conversation' && messages.length > 0) {
-          const firstUser = messages.find(m => m.role === 'user');
-          if (firstUser) title = firstUser.content.slice(0, 40) + (firstUser.content.length > 40 ? '...' : '');
+          const firstUser = messages.find(
+            message => message.role === 'user'
+          );
+
+          if (firstUser) {
+            title =
+              firstUser.content.slice(0, 40) +
+              (firstUser.content.length > 40 ? '...' : '');
+          }
         }
-        return { ...s, messages, title };
+
+        return { ...session, messages, title };
       });
+
       localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
       return updated;
     });
   }, []);
 
   const sendMessage = useCallback(async (userText) => {
-    if (!config || !activeSession || isStreaming) return;
-
-    const userMsg = { role: 'user', content: userText, timestamp: new Date().toISOString() };
-    const newMessages = [...activeSession.messages, userMsg];
-    updateSession(activeSession.id, newMessages);
+    if (!userText.trim() || !activeSession || isStreaming) {
+      return;
+    }
 
     setIsStreaming(true);
-    const botMsgId = `bot-${Date.now()}`;
-    const botMsg = { role: 'assistant', content: '', timestamp: new Date().toISOString(), id: botMsgId, streaming: true };
-    updateSession(activeSession.id, [...newMessages, botMsg]);
 
-    // Call Azure OpenAI REST API directly from the browser
-    const endpoint = config.endpoint.replace(/\/$/, '');
-    const url = `${endpoint}/openai/deployments/${config.deployment}/chat/completions?api-version=${API_VERSION}`;
+    const userMsg = {
+      role: 'user',
+      content: userText,
+      timestamp: new Date().toISOString(),
+    };
 
-    const allMessages = [
-      {
-        role: 'system',
-        content: config.systemPrompt || 'You are a helpful and professional customer support assistant. Be concise, friendly, and empathetic.',
-      },
-      ...newMessages.map(({ role, content }) => ({ role, content })),
+    const botMsg = {
+      role: 'assistant',
+      content: '',
+      timestamp: new Date().toISOString(),
+      id: `bot-${Date.now()}`,
+      streaming: true,
+    };
+
+    const updatedMessages = [
+      ...activeSession.messages,
+      userMsg,
+      botMsg,
     ];
 
+    updateSession(activeSession.id, updatedMessages);
+
     try {
-      const res = await fetch(url, {
+      const response = await fetch(`${BACKEND_URL}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'api-key': config.apiKey,
         },
         body: JSON.stringify({
-          messages: allMessages,
-          stream: true,
-          max_tokens: 4096,
-          temperature: 0.7,
-          top_p: 1.0,
+          messages: updatedMessages
+            .filter(message => message.role === 'user' || message.role === 'assistant')
+            .filter(message => !message.streaming)
+            .map(({ role, content }) => ({ role, content })),
+          systemPrompt:
+            'You are a helpful and professional customer support assistant. Answer clearly and politely. If you do not know something, say so honestly.',
         }),
       });
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        const msg = errData?.error?.message || `HTTP ${res.status} – ${res.statusText}`;
-        throw new Error(msg);
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
       }
 
-      const reader = res.body.getReader();
+      if (!response.body) {
+        throw new Error('No response stream received.');
+      }
+
+      const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let fullContent = '';
+
+      let botReply = '';
       let buffer = '';
 
       while (true) {
-        const { done, value } = await reader.read();
+        const { value, done } = await reader.read();
+
         if (done) break;
+
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          const data = line.slice(6).trim();
-          if (data === '[DONE]') break;
+
+        const events = buffer.split('\n\n');
+        buffer = events.pop() || '';
+
+        for (const event of events) {
+          const line = event
+            .split('\n')
+            .find(item => item.startsWith('data: '));
+
+          if (!line) continue;
+
+          const data = line.slice(6);
+
+          if (data === '[DONE]') continue;
+
           try {
             const parsed = JSON.parse(data);
-            const delta = parsed?.choices?.[0]?.delta?.content;
-            if (delta) {
-              fullContent += delta;
-              setSessions(prev => {
-                const updated = prev.map(s => {
-                  if (s.id !== activeSession.id) return s;
-                  const updatedMsgs = s.messages.map(m =>
-                    m.id === botMsgId ? { ...m, content: fullContent } : m
-                  );
-                  return { ...s, messages: updatedMsgs };
-                });
-                localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
-                return updated;
-              });
-            }
-          } catch { /* partial chunk, skip */ }
+            botReply += parsed.content || '';
+
+            const currentMessages = [
+              ...updatedMessages.slice(0, -1),
+              {
+                ...botMsg,
+                content: botReply,
+                streaming: true,
+              },
+            ];
+
+            updateSession(activeSession.id, currentMessages);
+          } catch {
+            // Ignore incomplete SSE events.
+          }
         }
       }
 
-      // Mark streaming done
-      setSessions(prev => {
-        const updated = prev.map(s => {
-          if (s.id !== activeSession.id) return s;
-          return { ...s, messages: s.messages.map(m => m.id === botMsgId ? { ...m, streaming: false } : m) };
-        });
-        localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
-        return updated;
-      });
+      const finalMessages = [
+        ...updatedMessages.slice(0, -1),
+        {
+          ...botMsg,
+          content: botReply || 'No response received from AI.',
+          streaming: false,
+        },
+      ];
 
-    } catch (err) {
-      setSessions(prev => {
-        const updated = prev.map(s => {
-          if (s.id !== activeSession.id) return s;
-          return {
-            ...s,
-            messages: s.messages.map(m =>
-              m.id === botMsgId
-                ? { ...m, content: `⚠️ Error: ${err.message}`, streaming: false, error: true }
-                : m
-            ),
-          };
-        });
-        localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
-        return updated;
-      });
+      updateSession(activeSession.id, finalMessages);
+
+    } catch (error) {
+      console.error('Chat Error:', error);
+
+      const errorMessages = [
+        ...updatedMessages.slice(0, -1),
+        {
+          ...botMsg,
+          content: 'AI se connection nahi ho pa raha. Please check that Ollama and the backend server are running.',
+          streaming: false,
+        },
+      ];
+
+      updateSession(activeSession.id, errorMessages);
+
     } finally {
       setIsStreaming(false);
     }
-  }, [config, activeSession, isStreaming, updateSession]);
+  }, [activeSession, isStreaming, updateSession]);
 
   const clearSession = useCallback(() => {
     if (!activeSession) return;
@@ -191,27 +242,23 @@ function App() {
 
   return (
     <div className="app">
-      {(showConfigModal || !config) && (
-        <ConfigModal
-          onSave={saveConfig}
-          existingConfig={config}
-          onClose={config ? () => setShowConfigModal(false) : null}
-        />
-      )}
-
       <Sidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
         onSelectSession={setActiveSessionId}
         onNewChat={createNewSession}
-        onOpenSettings={() => setShowConfigModal(true)}
+        onOpenSettings={() => {
+          alert('Ollama local AI is connected through the backend.');
+        }}
       />
 
       <main className="main-content">
         <TopBar
-          botName={config?.botName || 'Support Assistant'}
-          isConnected={!!config && !showConfigModal}
-          onOpenSettings={() => setShowConfigModal(true)}
+          botName={config.botName}
+          isConnected={true}
+          onOpenSettings={() => {
+            alert('Ollama local AI is connected through the backend.');
+          }}
           onClear={clearSession}
         />
 
@@ -223,9 +270,9 @@ function App() {
 
         <ChatInput
           onSend={sendMessage}
-          disabled={!config || isStreaming}
+          disabled={!activeSession || isStreaming}
           isStreaming={isStreaming}
-          placeholder={!config ? 'Configure API key to start…' : 'Type your message…'}
+          placeholder="Ask me anything..."
         />
       </main>
     </div>
